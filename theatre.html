@@ -17,9 +17,21 @@ section.month{margin:0 0 42px}section.month h2{font-size:clamp(28px,5vw,38px);fo
 .intro h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .theatre-banner{display:block;width:min(1210px,calc(100vw - 24px));max-width:none;height:auto;margin-left:50%;transform:translateX(-50%)}
 @media(max-width:540px){.intro{padding:18px 0 8px}.theatre-banner{width:calc(100vw - 12px)}}
+
+.theatre-banner{position:relative}
+.theatre-banner img{display:block;width:100%;height:auto}
+@supports (mask-image:url("")) or (-webkit-mask-image:url("")){
+  .theatre-banner::after{content:"";position:absolute;inset:0;pointer-events:none;
+    -webkit-mask:url("theatre-glass-mask.png") center / 100% 100% no-repeat;
+    mask:url("theatre-glass-mask.png") center / 100% 100% no-repeat;
+    background:linear-gradient(109deg,transparent 22%,rgba(255,249,214,.22) 37%,rgba(255,248,219,.82) 50%,rgba(255,249,225,.3) 61%,transparent 79%) no-repeat;
+    background-size:20% 100%;animation:theatre-glass-sweep 10s linear infinite}
+}
+@keyframes theatre-glass-sweep{from{background-position:-30% 50%}to{background-position:130% 50%}}
+@media(prefers-reduced-motion:reduce){.theatre-banner::after{animation:none;background:none}}
 </style></head><body><div class="wrap"><header><div class="header-links"><a class="back" id="home" href="index.html">← На главную</a><a class="back" id="lightplot" href="lightplot-theatre-2027.html" target="_blank" rel="noopener">Свет</a><a class="back" id="video" href="video.html" target="_blank" rel="noopener">Видео</a><a class="back" id="sound" href="sound.html">Звук</a><a class="back" id="stage" href="stage.html" target="_blank" rel="noopener">Сцена</a><a class="back" id="media" href="media.html" target="_blank" rel="noopener">Медиа</a>
 <a class="back" id="special-effects" href="special-effects.html" target="_blank" rel="noopener">Спецэффекты</a>
-</div><div class="lang"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div></header><main><section class="intro"><h1>Театр</h1><video autoplay muted loop playsinline class="theatre-banner" poster="todes-theatre-banner.webp" aria-label="Театр Аллы Духовой TODES — объёмные стеклянные буквы в золотистых театральных лучах" width="1400" height="700"><source src="theatre-glass.mp4" type="video/mp4"></video></section><div id="schedule"></div></main></div><script>
+</div><div class="lang"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div></header><main><section class="intro"><h1>Театр</h1><div class="theatre-banner"><img src="todes-theatre-banner.webp" alt="Театр Аллы Духовой TODES — объёмные стеклянные буквы в золотистых театральных лучах" width="1400" height="700" fetchpriority="high"></div></section><div id="schedule"></div></main></div><script>
 const shows = [
   [
     "#Продолжение",
