@@ -27,9 +27,152 @@ section.month{margin:0 0 42px}section.month h2{font-size:clamp(28px,5vw,38px);fo
     mask:url("todes-theatre-banner.webp") center / 100% 100% no-repeat}
 }
 @media(prefers-reduced-motion:reduce){.theatre-banner video{display:none}}
+
+.poster-button{padding:0;border:0;border-radius:5px;background:none}
+.poster-button:hover img{outline:2px solid var(--metal);outline-offset:2px}
+.poster-button:focus-visible,#seat-dialog :focus-visible{outline:2px solid #e4c487;outline-offset:3px}
+#seat-dialog{width:min(920px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:clamp(16px,3vw,28px);border:1px solid #454c54;border-radius:16px;background:#14181e;color:var(--text);overscroll-behavior:contain}
+#seat-dialog::backdrop{background:rgba(4,6,9,.78)}
+.seat-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.seat-heading h2{margin:0;font-size:clamp(1.25rem,4vw,1.9rem)}
+.seat-dismiss,.seat-actions a,.seat-actions button{padding:9px 13px;border:1px solid #626d78;border-radius:8px;background:#1f262f;color:var(--text);font-size:.875rem}
+.seat-dismiss{min-width:44px;min-height:44px;padding:0;font-size:1.55rem}
+.seat-dismiss:hover,.seat-actions a:hover,.seat-actions button:hover{background:#323d49}
+.seat-actions button:disabled{opacity:.55;cursor:wait}
+.seat-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+#seat-session,#seat-note,#seat-updated{margin:6px 0;color:var(--muted);line-height:1.45}
+#seat-availability{margin:12px 0 0;font-weight:650}
+#seat-map{display:block;width:100%;height:auto;max-height:68dvh;object-fit:contain;object-position:center top;border-radius:8px;background:#fff}
 </style></head><body><div class="wrap"><header><div class="header-links"><a class="back" id="home" href="index.html">← На главную</a><a class="back" id="lightplot" href="lightplot-theatre-2027.html" target="_blank" rel="noopener">Свет</a><a class="back" id="video" href="video.html" target="_blank" rel="noopener">Видео</a><a class="back" id="sound" href="sound.html">Звук</a><a class="back" id="stage" href="stage.html" target="_blank" rel="noopener">Сцена</a><a class="back" id="media" href="media.html" target="_blank" rel="noopener">Медиа</a>
 <a class="back" id="special-effects" href="special-effects.html" target="_blank" rel="noopener">Спецэффекты</a>
 </div><div class="lang"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div></header><main><section class="intro"><h1>Театр</h1><div class="theatre-banner"><img src="todes-theatre-banner.webp" alt="Театр Аллы Духовой TODES — объёмные стеклянные буквы в золотистых театральных лучах" width="1400" height="700" fetchpriority="high"><video autoplay muted loop playsinline aria-hidden="true" width="1400" height="700"><source src="theatre-haze.mp4" type="video/mp4"></video></div></section><div id="schedule"></div></main></div><script>
+const seatDialog = document.createElement('dialog');
+seatDialog.id = 'seat-dialog';
+seatDialog.setAttribute('aria-labelledby', 'seat-title');
+seatDialog.innerHTML = `
+  <div class="seat-heading">
+    <div><h2 id="seat-title"></h2><p id="seat-session"></p></div>
+    <button class="seat-dismiss" type="button" autofocus>×</button>
+  </div>
+  <div role="status" aria-atomic="true">
+    <p id="seat-availability"></p>
+    <p id="seat-updated"></p>
+    <p id="seat-note"></p>
+  </div>
+  <div class="seat-actions">
+    <button id="seat-refresh" type="button"></button>
+    <a id="seat-external" target="_blank" rel="noopener noreferrer"></a>
+  </div>
+  <img id="seat-map" width="827" height="748">
+`;
+document.body.append(seatDialog);
+const seatMap = seatDialog.querySelector('#seat-map');
+const seatExternal = seatDialog.querySelector('#seat-external');
+const seatDismiss = seatDialog.querySelector('.seat-dismiss');
+const seatRefresh = seatDialog.querySelector('#seat-refresh');
+const seatAvailability = seatDialog.querySelector('#seat-availability');
+const seatUpdated = seatDialog.querySelector('#seat-updated');
+const seatNote = seatDialog.querySelector('#seat-note');
+const hallPage = 'https://www.ticketland.ru/teatry/teatr-ally-dukhovoy-todes/hall/';
+const hallPlan = 'theatre-seating-plan.svg';
+const seatRefreshInterval = 10 * 60 * 1000;
+let activePoster;
+let seatSession;
+
+seatDismiss.onclick = () => seatDialog.close();
+seatDialog.addEventListener('close', () => {
+  clearInterval(seatSession?.timer);
+  seatSession?.request?.abort();
+  seatSession = undefined;
+  activePoster?.focus();
+});
+seatRefresh.onclick = () => refreshSeatSnapshot(seatSession);
+
+async function readSeatSnapshot(ticketId, signal) {
+  const path = 'theatre-availability/' + ticketId;
+  const response = await fetch(path + '.json', {cache:'no-store', signal});
+  if (!response.ok) throw new Error('Seating snapshot unavailable');
+  const {availability, capturedAt, sourceUrl} = await response.json();
+  const captured = Date.parse(capturedAt);
+  const source = new URL(sourceUrl);
+  if (!['few','many'].includes(availability) || !Number.isFinite(captured) ||
+      captured > Date.now() || source.origin !== 'https://msk.kassir.ru') {
+    throw new Error('Invalid seating snapshot');
+  }
+  const image = new Image();
+  image.src = path + '-' + captured + '.webp';
+  await image.decode();
+  return {availability, captured, imageUrl:image.src, sourceUrl:source.href};
+}
+
+async function refreshSeatSnapshot(session) {
+  if (!session?.ticketId || session.request) return;
+  const {en} = session;
+  const request = new AbortController();
+  session.request = request;
+  seatRefresh.disabled = true;
+  seatNote.textContent = en ? 'Checking availability…' : 'Проверяем наличие мест…';
+  try {
+    const snapshot = await readSeatSnapshot(session.ticketId, request.signal);
+    if (seatSession !== session || !seatDialog.open) return;
+    session.hasSnapshot = true;
+    seatAvailability.textContent = snapshot.availability === 'few'
+      ? (en ? 'Few seats available' : 'Свободных мест мало')
+      : (en ? 'Many seats available' : 'Свободных мест много');
+    const time = new Intl.DateTimeFormat(en ? 'en-GB' : 'ru-RU', {
+      timeZone:'Europe/Moscow', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'
+    }).format(snapshot.captured);
+    seatUpdated.textContent = (en ? 'As of ' : 'По состоянию на ') + time + (en ? ' MSK' : ' МСК');
+    seatNote.textContent = en ? 'Estimate from a Kassir.ru seating snapshot.' : 'Оценка по снимку схемы Кассир.ру.';
+    seatExternal.href = snapshot.sourceUrl;
+    seatExternal.textContent = en ? 'Check current seats on Kassir.ru' : 'Проверить места на Кассир.ру';
+    seatMap.src = snapshot.imageUrl;
+  } catch {
+    if (seatSession !== session || !seatDialog.open) return;
+    if (session.hasSnapshot) {
+      seatNote.textContent = en ? 'Couldn’t refresh. Showing the last snapshot.' : 'Обновить не удалось. Показан последний снимок.';
+    } else {
+      seatAvailability.textContent = en ? 'Availability is unavailable' : 'Данные о свободных местах недоступны';
+      seatNote.textContent = en ? 'You can check the theatre’s ticket page.' : 'Проверить места можно на билетной странице театра.';
+    }
+  } finally {
+    session.request = undefined;
+    if (seatSession === session) seatRefresh.disabled = false;
+  }
+}
+
+function openSeatMap(event, name, formatDate, en, poster) {
+  const mapTitle = en ? 'Seating plan' : 'План зала';
+  const fullDate = formatDate({day:'numeric', month:'long', year:'numeric'});
+  const ticketUrl = event.ticketId ? 'https://todestheater.ru/buy/?id=' + event.ticketId : null;
+  activePoster = poster;
+  seatDialog.querySelector('#seat-title').textContent = name;
+  seatDialog.querySelector('#seat-session').textContent = [fullDate, event.time].filter(Boolean).join(' · ');
+  seatDismiss.setAttribute('aria-label', en ? 'Close' : 'Закрыть');
+  seatMap.alt = mapTitle;
+  seatMap.src = hallPlan;
+  seatExternal.href = ticketUrl || hallPage;
+  seatExternal.textContent = ticketUrl
+    ? (en ? 'View current availability on the theatre website' : 'Посмотреть свободные места на сайте театра')
+    : (en ? 'Open the full seating plan' : 'Открыть схему в полном размере');
+
+  seatAvailability.textContent = '';
+  seatUpdated.textContent = '';
+  seatNote.textContent = event.ticketId ? '' : (en ? 'Availability is unavailable for this performance.' : 'Для этого сеанса данные о местах недоступны.');
+  seatRefresh.hidden = !event.ticketId;
+  seatRefresh.disabled = false;
+  seatRefresh.textContent = en ? 'Refresh' : 'Обновить';
+  const session = {ticketId:event.ticketId, en};
+  seatSession = session;
+  seatDialog.showModal();
+  if (event.ticketId) {
+    refreshSeatSnapshot(session);
+    session.timer = setInterval(() => {
+      if (!document.hidden) refreshSeatSnapshot(session);
+    }, seatRefreshInterval);
+  }
+}
+
 const shows = [
   [
     "#Продолжение",
@@ -237,31 +380,36 @@ const performances = [
     "date": "2026-12-02",
     "i": 4,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952233
   },
   {
     "date": "2026-12-03",
     "i": 1,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952217
   },
   {
     "date": "2026-12-04",
     "i": 4,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952218
   },
   {
     "date": "2026-12-05",
     "i": 5,
     "count": 1,
-    "time": "15:00"
+    "time": "15:00",
+    "ticketId": 4952244
   },
   {
     "date": "2026-12-05",
     "i": 4,
     "count": 1,
-    "time": "19:00"
+    "time": "19:00",
+    "ticketId": 4952245
   },
   {
     "date": "2026-12-06",
@@ -273,127 +421,148 @@ const performances = [
     "date": "2026-12-09",
     "i": 6,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952214
   },
   {
     "date": "2026-12-10",
     "i": 1,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952223
   },
   {
     "date": "2026-12-11",
     "i": 6,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952226
   },
   {
     "date": "2026-12-12",
     "i": 3,
     "count": 1,
-    "time": "15:00"
+    "time": "15:00",
+    "ticketId": 4952241
   },
   {
     "date": "2026-12-12",
     "i": 6,
     "count": 1,
-    "time": "19:00"
+    "time": "19:00",
+    "ticketId": 4952242
   },
   {
     "date": "2026-12-16",
     "i": 0,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952219
   },
   {
     "date": "2026-12-18",
     "i": 0,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952231
   },
   {
     "date": "2026-12-19",
     "i": 5,
     "count": 1,
-    "time": "15:00"
+    "time": "15:00",
+    "ticketId": 4952236
   },
   {
     "date": "2026-12-19",
     "i": 0,
     "count": 1,
-    "time": "19:00"
+    "time": "19:00",
+    "ticketId": 4952239
   },
   {
     "date": "2026-12-23",
     "i": 2,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952222
   },
   {
     "date": "2026-12-24",
     "i": 1,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952220
   },
   {
     "date": "2026-12-25",
     "i": 2,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952216
   },
   {
     "date": "2026-12-26",
     "i": 3,
     "count": 1,
-    "time": "15:00"
+    "time": "15:00",
+    "ticketId": 4952240
   },
   {
     "date": "2026-12-26",
     "i": 2,
     "count": 1,
-    "time": "19:00"
+    "time": "19:00",
+    "ticketId": 4952238
   },
   {
     "date": "2026-12-27",
     "i": 2,
     "count": 1,
-    "time": "19:00"
+    "time": "19:00",
+    "ticketId": 4952224
   },
   {
     "date": "2026-12-30",
     "i": 7,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952246
   },
   {
     "date": "2026-12-31",
     "i": 7,
     "count": 1,
-    "time": "15:00"
+    "time": "15:00",
+    "ticketId": 4952249
   },
   {
     "date": "2026-12-31",
     "i": 7,
     "count": 1,
-    "time": "19:00"
+    "time": "19:00",
+    "ticketId": 4952251
   },
   {
     "date": "2027-01-02",
     "i": 3,
     "count": 1,
-    "time": "12:00"
+    "time": "12:00",
+    "ticketId": 4952212
   },
   {
     "date": "2027-01-02",
     "i": 2,
     "count": 1,
-    "time": "16:00"
+    "time": "16:00",
+    "ticketId": 4952232
   },
   {
     "date": "2027-01-02",
     "i": 2,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952209
   },
   {
     "date": "2027-01-03",
@@ -405,49 +574,57 @@ const performances = [
     "date": "2027-01-03",
     "i": 0,
     "count": 1,
-    "time": "16:00"
+    "time": "16:00",
+    "ticketId": 4952228
   },
   {
     "date": "2027-01-03",
     "i": 0,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952210
   },
   {
     "date": "2027-01-04",
     "i": 5,
     "count": 1,
-    "time": "12:00"
+    "time": "12:00",
+    "ticketId": 4952229
   },
   {
     "date": "2027-01-04",
     "i": 7,
     "count": 1,
-    "time": "16:00"
+    "time": "16:00",
+    "ticketId": 4952243
   },
   {
     "date": "2027-01-04",
     "i": 7,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952215
   },
   {
     "date": "2027-01-05",
     "i": 3,
     "count": 1,
-    "time": "12:00"
+    "time": "12:00",
+    "ticketId": 4952213
   },
   {
     "date": "2027-01-05",
     "i": 6,
     "count": 1,
-    "time": "16:00"
+    "time": "16:00",
+    "ticketId": 4952237
   },
   {
     "date": "2027-01-05",
     "i": 6,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952207
   },
   {
     "date": "2027-01-06",
@@ -459,25 +636,29 @@ const performances = [
     "date": "2027-01-06",
     "i": 7,
     "count": 1,
-    "time": "16:00"
+    "time": "16:00",
+    "ticketId": 4952235
   },
   {
     "date": "2027-01-06",
     "i": 7,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952227
   },
   {
     "date": "2027-01-07",
     "i": 2,
     "count": 1,
-    "time": "14:00"
+    "time": "14:00",
+    "ticketId": 4952221
   },
   {
     "date": "2027-01-07",
     "i": 2,
     "count": 1,
-    "time": "18:00"
+    "time": "18:00",
+    "ticketId": 4952208
   },
   {
     "date": "2027-01-08",
@@ -489,44 +670,50 @@ const performances = [
     "date": "2027-01-08",
     "i": 0,
     "count": 1,
-    "time": "16:00"
+    "time": "16:00",
+    "ticketId": 4952234
   },
   {
     "date": "2027-01-08",
     "i": 0,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "ticketId": 4952206
   },
   {
     "date": "2027-01-09",
     "i": 7,
     "count": 1,
-    "time": "14:00"
+    "time": "14:00",
+    "ticketId": 4952225
   },
   {
     "date": "2027-01-09",
     "i": 7,
     "count": 1,
-    "time": "18:00"
+    "time": "18:00",
+    "ticketId": 4952230
   },
   {
     "date": "2027-01-10",
     "i": 2,
     "count": 1,
-    "time": "14:00"
+    "time": "14:00",
+    "ticketId": 4952204
   },
   {
     "date": "2027-01-10",
     "i": 2,
     "count": 1,
-    "time": "18:00"
+    "time": "18:00",
+    "ticketId": 4952211
   }
 ,
   {"date":"2027-01-24","i":16,"count":1,"time":"13:00"},
   {"date":"2027-01-24","i":17,"count":1,"time":"19:00"},
-  {"date":"2027-01-29","i":0,"count":1,"time":"20:00"},
-  {"date":"2027-01-30","i":3,"count":1,"time":"15:00"},
-  {"date":"2027-01-30","i":0,"count":1,"time":"19:00"},
+  {"date":"2027-01-29","i":0,"count":1,"time":"20:00","ticketId":4952202},
+  {"date":"2027-01-30","i":3,"count":1,"time":"15:00","ticketId":4952203},
+  {"date":"2027-01-30","i":0,"count":1,"time":"19:00","ticketId":4952205},
   {"date":"2027-01-31","i":18,"count":1,"time":"13:00"},
   {"date":"2027-01-31","i":19,"count":1,"time":"19:00"}
 ];
@@ -588,12 +775,22 @@ function render(lang) {
      previousDate = event.date;
     item.append(when);
     if (poster) {
+      const posterButton = document.createElement('button');
+      posterButton.type = 'button';
+      posterButton.className = 'poster-button';
+      posterButton.setAttribute('aria-haspopup', 'dialog');
+      const showName = en ? english : ru;
+      const showDate = format({day:'numeric', month:'long'});
+      const showInfo = [showName, showDate, event.time].filter(Boolean).join(', ');
+      posterButton.setAttribute('aria-label', (en ? 'Seating plan for ' : 'План зала: ') + showInfo);
+      posterButton.addEventListener('click', () => openSeatMap(event, showName, format, en, posterButton));
       const img = document.createElement('img');
       img.alt = '';
       img.width = 210;
       img.height = 135;
       img.src = poster;
-      item.append(img);
+      posterButton.append(img);
+      item.append(posterButton);
     }
     const details = document.createElement('div');
     const name = document.createElement('strong');
