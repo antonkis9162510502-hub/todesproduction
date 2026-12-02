@@ -456,13 +456,15 @@ const performances = [
     "date": "2026-12-14",
     "i": 1,
     "count": 1,
-    "time": "15:00"
+    "time": "15:00",
+    "invitationOnly": true
   },
   {
     "date": "2026-12-14",
     "i": 1,
     "count": 1,
-    "time": "20:00"
+    "time": "20:00",
+    "invitationOnly": true
   },
   {
     "date": "2026-12-16",
@@ -475,7 +477,8 @@ const performances = [
     "date": "2026-12-17",
     "i": 7,
     "count": 1,
-    "time": "19:00"
+    "time": "19:00",
+    "invitationOnly": true
   },
   {
     "date": "2026-12-18",
@@ -802,6 +805,7 @@ function render(lang) {
       const showInfo = [showName, showDate, event.time].filter(Boolean).join(', ');
       posterButton.setAttribute('aria-label', (en ? 'Seating plan for ' : 'План зала: ') + showInfo);
       posterButton.addEventListener('click', () => openSeatMap(event, showName, format, en, posterButton));
+      if (event.invitationOnly) { posterButton.disabled = true; posterButton.removeAttribute('aria-haspopup'); posterButton.setAttribute('aria-label', showName); posterButton.style.cursor = 'default'; }
       const img = document.createElement('img');
       img.alt = '';
       img.width = 210;
@@ -818,6 +822,7 @@ function render(lang) {
       const info = document.createElement('small');
       info.textContent = event.time || (en ? 'Time to be confirmed' : 'Время уточняется');
       details.append(info);
+      if (event.invitationOnly) { const note = document.createElement('small'); note.textContent = en ? 'By invitation only' : 'По приглашениям'; details.append(note); }
     }
     if (!poster) details.style.gridColumn = '2 / -1';
     item.append(details);
