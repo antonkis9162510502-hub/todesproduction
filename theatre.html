@@ -822,7 +822,6 @@ function render(lang) {
       const info = document.createElement('small');
       info.textContent = event.time || (en ? 'Time to be confirmed' : 'Время уточняется');
       details.append(info);
-      if (event.invitationOnly) { const note = document.createElement('small'); note.textContent = en ? 'By invitation only' : 'По приглашениям'; details.append(note); }
     }
     if (!poster) details.style.gridColumn = '2 / -1';
     item.append(details);
