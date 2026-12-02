@@ -75,13 +75,12 @@ const seatUpdated = seatDialog.querySelector('#seat-updated');
 const seatNote = seatDialog.querySelector('#seat-note');
 const hallPage = 'https://www.ticketland.ru/teatry/teatr-ally-dukhovoy-todes/hall/';
 const hallPlan = 'theatre-seating-plan.svg';
-const seatRefreshInterval = 10 * 60 * 1000;
+const seatDataRoot = 'https://raw.githubusercontent.com/antonkis9162510502-hub/todesproduction/theatre-seat-data/theatre-availability/';
 let activePoster;
 let seatSession;
 
 seatDismiss.onclick = () => seatDialog.close();
 seatDialog.addEventListener('close', () => {
-  clearInterval(seatSession?.timer);
   seatSession?.request?.abort();
   seatSession = undefined;
   activePoster?.focus();
@@ -89,8 +88,16 @@ seatDialog.addEventListener('close', () => {
 seatRefresh.onclick = () => refreshSeatSnapshot(seatSession);
 
 async function readSeatSnapshot(ticketId, signal) {
-  const path = 'theatre-availability/' + ticketId;
-  const response = await fetch(path + '.json', {cache:'no-store', signal});
+  try {
+    return await fetchSeatSnapshot(seatDataRoot + ticketId, signal);
+  } catch {
+    signal.throwIfAborted();
+    return fetchSeatSnapshot('theatre-availability/' + ticketId, signal);
+  }
+}
+
+async function fetchSeatSnapshot(path, signal) {
+  const response = await fetch(path + '.json', {signal});
   if (!response.ok) throw new Error('Seating snapshot unavailable');
   const {availability, capturedAt, sourceUrl} = await response.json();
   const captured = Date.parse(capturedAt);
@@ -118,7 +125,7 @@ async function refreshSeatSnapshot(session) {
     session.hasSnapshot = true;
     seatAvailability.textContent = snapshot.availability === 'few'
       ? (en ? 'Few seats available' : 'Свободных мест мало')
-      : (en ? 'Many seats available' : 'Свободных мест много');
+      : (en ? 'Seats still available' : 'Места ещё есть');
     const time = new Intl.DateTimeFormat(en ? 'en-GB' : 'ru-RU', {
       timeZone:'Europe/Moscow', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'
     }).format(snapshot.captured);
@@ -165,12 +172,7 @@ function openSeatMap(event, name, formatDate, en, poster) {
   const session = {ticketId:event.ticketId, en};
   seatSession = session;
   seatDialog.showModal();
-  if (event.ticketId) {
-    refreshSeatSnapshot(session);
-    session.timer = setInterval(() => {
-      if (!document.hidden) refreshSeatSnapshot(session);
-    }, seatRefreshInterval);
-  }
+  if (event.ticketId) refreshSeatSnapshot(session);
 }
 
 const shows = [
