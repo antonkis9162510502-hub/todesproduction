@@ -28,6 +28,7 @@ section.month{margin:0 0 42px}section.month h2{font-size:clamp(28px,5vw,38px);fo
 }
 @media(prefers-reduced-motion:reduce){.theatre-banner video{display:none}}
 
+.seat-actions [hidden]{display:none!important}
 .poster-button{padding:0;border:0;border-radius:5px;background:none}
 .poster-button:hover img{outline:2px solid var(--metal);outline-offset:2px}
 .poster-button:focus-visible,#seat-dialog :focus-visible{outline:2px solid #e4c487;outline-offset:3px}
@@ -43,7 +44,7 @@ section.month{margin:0 0 42px}section.month h2{font-size:clamp(28px,5vw,38px);fo
 #seat-session,#seat-note,#seat-updated{margin:6px 0;color:var(--muted);line-height:1.45}
 #seat-availability{margin:12px 0 0;font-weight:650}
 #seat-map{display:block;width:100%;height:auto;max-height:68dvh;object-fit:contain;object-position:center top;border-radius:8px;background:#fff}
-</style></head><body><div class="wrap"><header><div class="header-links"><a class="back" id="home" href="index.html">← На главную</a><a class="back" id="lightplot" href="lightplot-theatre-2027.html" target="_blank" rel="noopener">Свет</a><a class="back" id="video" href="video.html" target="_blank" rel="noopener">Видео</a><a class="back" id="sound" href="sound.html">Звук</a><a class="back" id="stage" href="stage.html" target="_blank" rel="noopener">Сцена</a><a class="back" id="media" href="media.html" target="_blank" rel="noopener">Медиа</a>
+</style></head><body><div class="wrap"><header><div class="header-links"><a class="back" id="home" href="index.html">← На главную</a><a class="back" id="lightplot" href="lightplot-theatre-2027.html" target="_blank" rel="noopener">Свет</a><a class="back" id="video" href="video.html" target="_blank" rel="noopener">Видео</a><a class="back" id="sound" href="sound.html">Звук</a><a class="back" id="stage" href="stage.html" target="_blank" rel="noopener">Сцена</a><button class="back" id="hall" type="button" aria-haspopup="dialog" aria-controls="seat-dialog">Зал</button><a class="back" id="media" href="media.html" target="_blank" rel="noopener">Медиа</a>
 <a class="back" id="special-effects" href="special-effects.html" target="_blank" rel="noopener">Спецэффекты</a>
 </div><div class="lang"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div></header><main><section class="intro"><h1>Театр</h1><div class="theatre-banner"><img src="todes-theatre-banner.webp" alt="Театр Аллы Духовой TODES — объёмные стеклянные буквы в золотистых театральных лучах" width="1400" height="700" fetchpriority="high"><video autoplay muted loop playsinline aria-hidden="true" width="1400" height="700"><source src="theatre-haze.mp4" type="video/mp4"></video></div></section><div id="schedule"></div></main></div><script>
 const seatDialog = document.createElement('dialog');
@@ -66,6 +67,24 @@ seatDialog.innerHTML = `
   <img id="seat-map" width="827" height="748">
 `;
 document.body.append(seatDialog);
+document.querySelector('#hall').addEventListener('click', () => {
+  const en = document.documentElement.lang === 'en';
+  const title = en ? 'Auditorium seating plan' : 'План зрительного зала';
+  activePoster = document.querySelector('#hall');
+  seatSession = undefined;
+  seatDialog.querySelector('#seat-title').textContent = title;
+  seatDialog.querySelector('#seat-session').textContent = '';
+  seatDismiss.setAttribute('aria-label', en ? 'Close' : 'Закрыть');
+  seatAvailability.textContent = '';
+  seatUpdated.textContent = '';
+  seatNote.textContent = en ? 'Static seating layout, not live ticket availability.' : 'Статическая схема расположения мест, без данных о продаже билетов.';
+  seatMap.alt = title;
+  seatMap.src = hallPlan;
+  seatRefresh.hidden = true;
+  seatExternal.href = hallPlan;
+  seatExternal.textContent = en ? 'Open full-size plan' : 'Открыть схему в полном размере';
+  seatDialog.showModal();
+});
 const seatMap = seatDialog.querySelector('#seat-map');
 const seatExternal = seatDialog.querySelector('#seat-external');
 const seatDismiss = seatDialog.querySelector('.seat-dismiss');
@@ -758,6 +777,7 @@ function render(lang) {
   document.querySelector('#sound').textContent = en ? 'Sound' : 'Звук';
   document.querySelector('#sound').href = 'sound.html?lang=' + lang;
   document.querySelector('#stage').textContent = en ? 'Stage' : 'Сцена';
+  document.querySelector('#hall').textContent = en ? 'Hall' : 'Зал';
   document.querySelector('#media').textContent = en ? 'Media' : 'Медиа';
   document.querySelector('#special-effects').textContent = en ? 'Special Effects' : 'Спецэффекты';
   document.querySelector('#video').href = 'video.html?lang=' + lang;
