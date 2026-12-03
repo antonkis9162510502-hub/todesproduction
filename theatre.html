@@ -77,7 +77,7 @@ document.querySelector('#hall').addEventListener('click', () => {
   seatDismiss.setAttribute('aria-label', en ? 'Close' : 'Закрыть');
   seatAvailability.textContent = '';
   seatUpdated.textContent = '';
-  seatNote.textContent = en ? 'Static seating layout, not live ticket availability.' : 'Статическая схема расположения мест, без данных о продаже билетов.';
+  seatNote.textContent = '';
   seatMap.alt = title;
   seatMap.src = hallPlan;
   seatRefresh.hidden = true;
