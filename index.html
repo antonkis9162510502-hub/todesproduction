@@ -187,7 +187,15 @@
 .instagram-link:hover,.instagram-link:focus-visible{color:#fff;border-color:#88949f;background:rgba(255,255,255,.07)}
 @media(max-width:440px){.instagram-link{width:32px;height:32px}}
 </style>
-<style>.hero-slogan{position:absolute;top:100%;left:1.203%;width:97.016%;height:auto;margin-top:18px;display:block;pointer-events:none}</style></head>
+<style>.hero-slogan{position:absolute;top:100%;left:1.203%;width:97.016%;height:auto;margin-top:18px;display:block;pointer-events:none}</style><style>
+body::before { position:fixed; inset:0; height:auto; background:#101013 url("assets/new-year-stage.svg") center / 100% 100% no-repeat; }
+.wrap { position:relative; }
+.hero-photo-wrap { filter:sepia(.55) saturate(1.38); }
+@media (max-aspect-ratio:1/1) {
+  body::before { background-position:bottom right; background-size:auto 50svh; }
+}
+</style>
+</head>
 <body>
 <div class="wrap">
 <header class="header">
