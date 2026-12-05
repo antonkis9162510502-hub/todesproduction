@@ -195,6 +195,40 @@ body::before { position:fixed; inset:0; height:auto; background:#101013 url("ass
   body::before { background-position:bottom right; background-size:auto 50svh; }
 }
 </style>
+
+<style>
+:root {
+  --logo-gold: #e8d4a9;
+  --gold-highlight: #fff0cb;
+  --accent: var(--logo-gold);
+}
+.header, .footer, .header .pill, .header .contact-open, .header .instagram-link,
+.header .language-switch, .contact-dialog, .contact-dialog .contact-close,
+.contact-dialog .field input, .contact-dialog .field textarea, .contact-dialog .send-btn {
+  color: var(--logo-gold);
+  border-color: var(--logo-gold);
+}
+.language-switch button, .contact-dialog .field span, .contact-dialog-kicker,
+.contact-dialog-lead, .contact-dialog .contact-note, .contact-dialog .contact-status {
+  color: var(--logo-gold);
+}
+.header .language-switch button[aria-pressed="true"], .contact-dialog .send-btn {
+  color: var(--logo-gold);
+  background: #42351f;
+  box-shadow: inset 0 0 0 1px var(--logo-gold);
+}
+.header :is(.pill, .contact-open, .instagram-link):hover,
+.header .language-switch button:hover, .contact-dialog :is(.send-btn, .contact-close):hover {
+  color: var(--gold-highlight);
+  border-color: var(--gold-highlight);
+  background: #382e20;
+}
+.contact-dialog .field :is(input, textarea):focus-visible {
+  outline: 2px solid var(--gold-highlight);
+  outline-offset: 2px;
+}
+#nl-badge-frame { filter: grayscale(1) sepia(.8) saturate(1.38); }
+</style>
 </head>
 <body>
 <div class="wrap">
