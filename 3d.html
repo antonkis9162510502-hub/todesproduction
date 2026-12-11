@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D</title>
+<style>
+:root{color-scheme:dark;--bg:#111110;--panel:#1a1917;--line:#39342d;--gold:#e7bc83;--muted:#c0b9ae;--text:#f7f1e7}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 70% 0%,#28221b,var(--bg) 62%);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+main{width:min(1360px,100%);margin:auto;padding:28px clamp(14px,4vw,56px) 28px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding-bottom:18px}
+.brand{color:inherit;text-decoration:none;font-size:.92rem;font-weight:750;letter-spacing:.13em}
+button{color:inherit;background:#211e19;border:1px solid var(--line);border-radius:8px;cursor:pointer;font:inherit;min-height:44px;padding:8px 13px}
+button:hover{border-color:var(--gold)}
+button:focus-visible,canvas:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button[aria-pressed=true]{color:#24190e;background:var(--gold);border-color:var(--gold);font-weight:680}
+nav,.controls{display:flex;gap:6px;flex-wrap:wrap}
+nav button{min-width:84px}
+h1{font-size:clamp(2rem,4.7vw,4.2rem);line-height:1.04;letter-spacing:-.055em;margin:28px 0 8px;font-weight:675}
+p{margin:0;color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(255px,310px);gap:14px;margin-top:22px;align-items:start}
+.viewport,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;min-width:0}
+.viewport{overflow:hidden}
+.surface{position:relative;background:#14120f}
+canvas{display:block;width:100%;height:clamp(430px,60vh,680px);touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.hud{position:absolute;top:12px;left:12px;color:#fae3c3;background:#171410e8;border:1px solid #67533c;padding:7px 10px;border-radius:6px;font-size:.81rem;pointer-events:none}
+.error{position:absolute;inset:30px;place-content:center;text-align:center;background:#191613;pointer-events:none}
+.error:not([hidden]){display:grid}
+.controls{align-items:center;padding:9px 11px;border-top:1px solid var(--line)}
+.controls p{margin-left:auto;font-size:.84rem;padding:4px}
+.panel{padding:16px}
+h2{font-size:1rem;margin:0 0 10px}
+.cameras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.cameras button{padding-inline:7px;font-size:.9rem;line-height:1.2}
+.cameras button:first-child{grid-column:1/-1}
+.reference{width:100%;padding:0;text-align:left;background:#121110;overflow:hidden;margin-top:13px;border-radius:9px}
+.reference img{width:100%;height:184px;object-fit:cover;display:block}
+.reference span{display:block;padding:9px 11px;font-size:.88rem}
+.note{font-size:.85rem;margin-top:12px}
+.exit-key{display:inline-flex;align-items:center;margin-right:12px}
+.exit-key::before{content:'';width:.58em;height:.58em;margin-right:.45em;border-radius:2px;background:#a4d184}
+.exit-key.backstage::before{background:#e2af6f}
+details summary{cursor:pointer;color:var(--gold);padding:4px 0}
+details dl{display:grid;grid-template-columns:1fr auto;margin:8px 0;gap:4px 8px}
+details dd{margin:0;color:var(--text);text-align:right}
+dialog{background:#161411;color:var(--text);border:1px solid var(--line);border-radius:14px;padding:12px;width:min(94vw,740px);max-height:92vh}
+dialog::backdrop{background:#000d}
+dialog header{padding:0 0 8px;border:0}
+dialog strong{padding:0 8px}
+dialog img{width:100%;height:min(75dvh,1000px);object-fit:contain;display:block}
+[hidden]{display:none}
+@media(max-width:760px){main{padding-top:12px}header{padding-bottom:11px}.brand{color:inherit;text-decoration:none;font-size:.76rem}nav button{min-width:65px}h1{margin-top:20px}.layout{grid-template-columns:1fr;margin-top:14px;gap:10px}canvas{height:clamp(275px,42svh,440px)}.controls p{margin-left:0}.panel{padding:12px}.reference img{height:200px}}
+</style>
+</head>
+<body>
+<main>
+<header><a class="brand" href="theatre.html">ТЕАТР TODES</a><nav aria-label="Выбор модели"><button type="button" data-mode="hall" aria-pressed="true">Зал</button><button type="button" data-mode="stage" aria-pressed="false">Сцена</button></nav></header>
+<h1 id="title">Зал театра в 3D</h1>
+<p id="intro">Выбери точку обзора, чтобы посмотреть в сторону сцены.</p>
+<div class="layout">
+<section class="viewport" aria-label="Трёхмерная модель">
+<div class="surface">
+<canvas tabindex="0" aria-label="3D-модель. Стрелки поворачивают камеру, плюс и минус меняют приближение."></canvas>
+<div class="hud" id="current" aria-live="polite"></div>
+<p class="error" hidden>3D-модель требует поддержки WebGL. Фотографии доступны через кнопки ракурсов.</p>
+</div>
+<div class="controls" aria-label="Камера">
+<button type="button" id="minus" aria-label="Отдалить">−</button>
+<button type="button" id="plus" aria-label="Приблизить">+</button>
+<button type="button" id="reset">Сбросить ракурс</button>
+<p>Перетяни, чтобы повернуть</p>
+</div>
+</section>
+<aside class="panel">
+<h2 id="view-label">Точки обзора</h2>
+<div class="cameras" id="cameras" role="group" aria-labelledby="view-label"></div>
+<button type="button" class="reference" id="reference"><img alt=""><span>Открыть фото целиком</span></button>
+<p id="stage-exit-key" class="note" hidden><span class="exit-key room">В зал</span><span class="exit-key backstage">За сцену</span></p>
+<details id="screen-dimensions" class="note" hidden>
+<summary>Размеры экранов</summary>
+<dl><dt>Задник</dt><dd>12 × 5,5 м</dd><dt>Кулисы (4)</dt><dd>2 × 5 м каждая</dd><dt>Порталы (2)</dt><dd>2,5 × 4 м каждый</dd><dt>Арлекин</dt><dd>12 × 1 м</dd><dt>Габарит LED-пола</dt><dd>17 × 9 м</dd></dl>
+</details>
+<p id="note" class="note">Макет по фотографиям. Зоны обзора приблизительные.</p>
+</aside>
+</div>
+</main>
+<dialog id="photo"><header><strong id="photo-title"></strong><button type="button" id="close-photo" autofocus>Закрыть</button></header><img alt=""></dialog>
+<script>
+const photos = {"7480": "3d-assets/view-7480.webp", "7484": "3d-assets/view-7484.webp", "7488": "3d-assets/view-7488.webp", "7489": "3d-assets/view-7489.webp", "7487": "3d-assets/view-7487.webp", "7497": "3d-assets/view-7497.webp", "7503": "3d-assets/view-7503.webp", "7507": "3d-assets/view-7507.webp", "7502": "3d-assets/view-7502.webp", "7483": "3d-assets/view-7483.webp", "7485": "3d-assets/view-7485.webp", "7508": "3d-assets/view-7508.webp", "7492": "3d-assets/view-7492.webp", "8101": "3d-assets/view-8101.webp", "8102": "3d-assets/view-8102.webp", "8103": "3d-assets/view-8103.webp", "8104": "3d-assets/view-8104.webp", "8105": "3d-assets/view-8105.webp", "8106": "3d-assets/view-8106.webp", "8107": "3d-assets/view-8107.webp"};
+const views = {
+  hall: [
+    ['Общий вид', [17,15,22], [0,1.35,1.3], 7480, 60],
+    ['У сцены', [0,1.18,-1.27], [0,2.1,-7], 7484, 38],
+    ['Пол у сцены', [3.7,1.57,-1.7], [8.05,.30,-.85], 8106, 48],
+    ['Центр партера', [0,1.86,3.27], [0,2,-6.5], 7488, 41],
+    ['Партер слева', [-6.15,1.86,3.32], [0,2,-6.5], 7489, 43],
+    ['Партер справа', [6.15,1.86,3.32], [0,2,-6.5], 7487, 42],
+    ['Партер сзади', [0,2.75,9.3], [0,1.7,-6.5], 7497, 36],
+    ['Амфитеатр · схема', [0,11.8,2], [0,3.55,11.95], 8107, 53],
+    ['Балкон по центру', [1.65,4.5,12], [0,1.7,-6.5], 7503, 32],
+    ['Балкон слева', [-6,4.9,13.2], [0,1.7,-6.5], 7507, 35],
+    ['Балкон справа', [6,4.9,13.2], [0,1.7,-6.5], 7502, 39],
+    ['Левая ниша', [-1.4,2.7,.1], [-9.1,1.38,3.8], 8101, 50],
+    ['Правая ниша', [1.4,2.7,.1], [9.1,1.38,3.8], 8102, 50],
+    ['Левый выход', [-8.05,1.6,4.7], [-8.55,1.1,9.3], 7492, 50],
+    ['Правый выход', [8.05,1.6,4.7], [8.55,1.1,9.3], 8103, 54]
+  ],
+  stage: [
+    ['Общий вид', [12.5,10,12], [0,1.7,-6.7], 7488, 40],
+    ['Из зала', [0,2.35,8.5], [0,2.65,-5.8], 7484, 37],
+    ['Слева', [-9,3,4], [0,2.4,-5.7], 7483, 38],
+    ['Справа', [9,3,4], [0,2.4,-5.7], 7485, 37],
+    ['Сверху', [0,21,-6.6], [0,.5,-6.8], 8104, 50],
+    ['Выходы в зал', [0,9.3,9], [0,.4,-2.8], 8104, 65],
+    ['Передняя лестница', [5.1,2.1,1.3], [8.44,.32,-1.62], 8105, 58],
+    ['Выходы за сцену', [0,12,-22], [0,.5,-10.65], 8104, 32]
+  ]
+};
+const $ = selector => document.querySelector(selector);
+const canvas = $('canvas');
+const cameras = $('#cameras');
+const reference = $('#reference');
+const dialog = $('#photo');
+$('#close-photo').addEventListener('click', () => dialog.close());
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let mode = 'hall';
+let active = 0;
+let from, to, start, duration;
+let dirty = true;
+let drag;
+const mix = (a,b,t) => a.map((v,i) => v+(b[i]-v)*t);
+const subtract = (a,b) => a.map((v,i) => v-b[i]);
+const norm = v => Math.hypot(...v);
+const scale = (v,s) => v.map(x=>x*s);
+const unit = v => scale(v,1/norm(v));
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot = (a,b) => a.reduce((sum,v,i)=>sum+v*b[i],0);
+function cameraAt(now) {
+  const x = Math.max(0, Math.min(1, (now-start)/duration));
+  const t = x*x*(3-2*x);
+  return [mix(from[0],to[0],t),mix(from[1],to[1],t)];
+}
+function select(index, immediately = false) {
+  active = index;
+  const [name,eye,target,image,position] = views[mode][index];
+  from = to ? cameraAt(performance.now()) : [eye,target];
+  to = [eye,target];
+  duration = immediately || reducedMotion.matches ? 1 : 820;
+  start = performance.now()-1;
+  $('#current').textContent = image===8107 ? 'Амфитеатр · 6 рядов · 150 мест'
+    : name.endsWith('ниша') ? name+' · места 1–4' : name;
+  [...cameras.children].forEach((button,i) => button.setAttribute('aria-pressed',String(i===index)));
+  const thumb = reference.querySelector('img');
+  thumb.src = photos[image];
+  thumb.style.objectPosition = 'center '+position+'%';
+  const sourceType = image===8104 ? 'план сцены' : image===8107 ? 'схему амфитеатра' : 'фото';
+  reference.querySelector('span').textContent = 'Открыть '+sourceType+' целиком';
+  reference.setAttribute('aria-label','Открыть '+sourceType+' — '+name);
+  dirty = true;
+}
+function changeMode(next) {
+  mode = next;
+  for (const button of document.querySelectorAll('[data-mode]')) {
+    button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+  }
+  $('#title').textContent = mode==='hall' ? 'Зал театра в 3D' : 'Сцена театра в 3D';
+  $('#intro').textContent = mode==='hall' ? 'Выбери ракурс сцены, боковую нишу или выход из зала.' : 'Осмотри порталы, кулисы, задник, арлекин и планшет сцены.';
+  $('#view-label').textContent = mode==='hall' ? 'Точки обзора' : 'Ракурсы сцены';
+  $('#screen-dimensions').hidden = mode!=='stage';
+  $('#stage-exit-key').hidden = mode!=='stage';
+  $('#note').textContent = mode==='hall' ? 'Подъём партера начинается в 2 м от края сцены. Габариты ниш и выходов оценены по фото.' : 'Размеры экранов — по ТЗ, расположение — по плану сцены. Перепады уровней и высоты установки оценочные.';
+  cameras.replaceChildren(...views[mode].map(([name],index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.addEventListener('click',()=>select(index));
+    return button;
+  }));
+  select(0,true);
+}
+reference.onclick = () => {
+  const [label,,,image] = views[mode][active];
+  $('#photo-title').textContent = label;
+  const enlarged = dialog.querySelector('img');
+  enlarged.alt = image===8104 ? 'План сцены TODES с четырьмя лестницами'
+    : image===8107 ? 'Схема амфитеатра TODES с номерами мест' : 'Фотография театра TODES — '+label;
+  enlarged.src = photos[image];
+  dialog.showModal();
+};
+document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => changeMode(button.dataset.mode));
+$('#reset').onclick = () => select(active);
+function adjust(dx,dy,zoom=1) {
+  const [eye,target] = cameraAt(performance.now());
+  const offset = subtract(eye,target);
+  const distance = norm(offset);
+  const r = Math.max(2,Math.min(47,distance*zoom));
+  const yaw = Math.atan2(offset[0],offset[2])-dx*.009;
+  const pitch = Math.max(-1.1,Math.min(1.535,Math.asin(offset[1]/distance)+dy*.009));
+  const offsetNext = [r*Math.cos(pitch)*Math.sin(yaw),r*Math.sin(pitch),r*Math.cos(pitch)*Math.cos(yaw)];
+  from = to = [target.map((v,i)=>v+offsetNext[i]),target];
+  duration = 1;
+  start = performance.now()-2;
+  dirty = true;
+}
+$('#minus').onclick = () => adjust(0,0,1.18);
+$('#plus').onclick = () => adjust(0,0,.85);
+canvas.onpointerdown = event => {
+  if (drag || event.button!==0) return;
+  drag = [event.pointerId,event.clientX,event.clientY];
+  canvas.setPointerCapture(event.pointerId);
+};
+canvas.onpointermove = event => {
+  if (!drag || drag[0]!==event.pointerId) return;
+  adjust(event.clientX-drag[1],event.clientY-drag[2]);
+  drag = [event.pointerId,event.clientX,event.clientY];
+};
+canvas.onlostpointercapture = () => {drag = null;};
+canvas.onwheel = event => {
+  if (document.activeElement!==canvas) return;
+  event.preventDefault();
+  adjust(0,0,event.deltaY>0 ? 1.12 : .89);
+};
+canvas.onkeydown = event => {
+  const keys = {ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowUp:[0,-18],ArrowDown:[0,18],'+':[0,0,.85],'=':[0,0,.85],'-':[0,0,1.18]};
+  if (Object.hasOwn(keys,event.key)) {
+    event.preventDefault();
+    adjust(...keys[event.key]);
+  }
+};
+changeMode('hall');
+try {
+  startRenderer();
+} catch (error) {
+  console.error(error);
+  $('.error').hidden = false;
+}
+function startRenderer() {
+  const gl = canvas.getContext('webgl',{antialias:true,alpha:false});
+  if (!gl) throw new Error('WebGL unavailable');
+  const program = gl.createProgram();
+  const vertex = 'attribute vec3 p,n,c; uniform mat4 view,projection; varying vec3 color; varying vec3 world; void main(){world=p; float skylight=max(0.0,dot(n,normalize(vec3(-0.45,0.86,0.32)))); float bounce=max(0.0,dot(n,normalize(vec3(0.3,0.5,-0.8)))); color=c*(.55+.48*skylight+.12*bounce); gl_Position=projection*view*vec4(p,1.0);}';
+  const fragment = 'precision mediump float; varying vec3 color; varying vec3 world; void main(){float spot=0.11*exp(-0.045*dot(world-vec3(0.,2.,-6.),world-vec3(0.,2.,-6.))); gl_FragColor=vec4(color*(1.+spot),1.);}';
+  for (const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader,source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program,shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  gl.enable(gl.DEPTH_TEST);
+  gl.clearColor(.092,.077,.064,1);
+  const meshes = makeMeshes();
+  const buffers = Object.fromEntries(Object.entries(meshes).map(([name,mesh]) => {
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);
+    return [name,{buffer,count:mesh.length/9}];
+  }));
+  const attributes = ['p','n','c'].map(key=>gl.getAttribLocation(program,key));
+  const viewUniform = gl.getUniformLocation(program,'view');
+  const projection = gl.getUniformLocation(program,'projection');
+  const observer = new ResizeObserver(()=>{dirty = true;});
+  observer.observe(canvas);
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!dirty && now-start>=duration) return;
+    dirty = now-start<duration;
+    const density = Math.min(devicePixelRatio,1.7);
+    const width = Math.max(1,Math.round(canvas.clientWidth*density));
+    const height = Math.max(1,Math.round(canvas.clientHeight*density));
+    if (canvas.width!==width || canvas.height!==height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const [eye,target] = cameraAt(now);
+    const z = unit(subtract(eye,target));
+    const x = unit(cross([0,1,0],z));
+    const y = cross(z,x);
+    const aspect = width/height;
+    const f = aspect<1.4 ? 1.28 : 1.62;
+    gl.viewport(0,0,width,height);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(viewUniform,false,[
+      x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,
+      -dot(x,eye),-dot(y,eye),-dot(z,eye),1
+    ]);
+    gl.uniformMatrix4fv(projection,false,[f/aspect,0,0,0,0,f,0,0,0,0,-1.001,-1,0,0,-.16,0]);
+    const mesh = buffers[mode];
+    gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
+    attributes.forEach((location,i)=>{
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location,3,gl.FLOAT,false,36,12*i);
+    });
+    gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+  }
+  requestAnimationFrame(frame);
+}
+function makeMeshes() {
+  const frame = [.14,.132,.122];
+  const trim = [.67,.48,.30];
+  const rail = [.61,.59,.56];
+  const carpet = [.28,.254,.215];
+  const stage = [];
+  const hall = [];
+  function face(mesh,polygon,normal,color) {
+    for(let i=1;i<polygon.length-1;i++) {
+      for(const point of [polygon[0],polygon[i],polygon[i+1]]) mesh.push(...point,...normal,...color);
+    }
+  }
+  function box(mesh,x,y,z,w,h,d,color,yaw=0,label='',group='') {
+    const faceBox = yaw ? (points,normal) => {
+      const cos = Math.cos(yaw);
+      const sin = Math.sin(yaw);
+      const rotated = points.map(([px,py,pz])=>[x+(px-x)*cos-(pz-z)*sin,py,z+(px-x)*sin+(pz-z)*cos]);
+      const [nx,ny,nz] = normal;
+      face(mesh,rotated,[nx*cos-nz*sin,ny,nx*sin+nz*cos],color);
+    } : (points,normal) => face(mesh,points,normal,color);
+    const a=x-w/2,b=x+w/2,l=y-h/2,t=y+h/2,u=z-d/2,v=z+d/2;
+    faceBox([[a,t,u],[b,t,u],[b,t,v],[a,t,v]],[0,1,0]);
+    faceBox([[a,l,u],[b,l,u],[b,l,v],[a,l,v]],[0,-1,0]);
+    faceBox([[a,l,v],[b,l,v],[b,t,v],[a,t,v]],[0,0,1]);
+    faceBox([[a,l,u],[b,l,u],[b,t,u],[a,t,u]],[0,0,-1]);
+    faceBox([[a,l,u],[a,l,v],[a,t,v],[a,t,u]],[-1,0,0]);
+    faceBox([[b,l,u],[b,l,v],[b,t,v],[b,t,u]],[1,0,0]);
+  }
+  function backrest(mesh,x,y,z,color,label='') {
+    const shape = [[-.235,.40],[-.246,.58],[-.221,.79],[-.16,.90],[-.06,.943],[.06,.943],[.16,.90],[.221,.79],[.246,.58],[.235,.40]];
+    const back = shape.map(([a,b])=>[x+a,y+b,z+.075+b*.115]);
+    const front = shape.map(([a,b])=>[x+a,y+b,z-.07+b*.115]);
+    face(mesh,front,[0,0,-1],color);
+    face(mesh,back,[0,0,1],[.17,.155,.132]);
+    back.forEach((point,i)=>{
+      const j=(i+1)%back.length;
+      const n=unit([shape[j][1]-shape[i][1],shape[i][0]-shape[j][0],0]);
+      face(mesh,[point,back[j],front[j],front[i]],n,color);
+    });
+  }
+  function seat(x,y,z,color,label='') {
+    backrest(hall,x,y,z,color,label);
+    box(hall,x,y+.392,z-.135,.451,.125,.43,color);
+    for(const side of [-1,1]) {
+      box(hall,x+side*.257,y+.255,z-.053,.052,.51,.09,frame);
+      box(hall,x+side*.257,y+.52,z-.127,.071,.061,.41,frame);
+    }
+  }
+  // Stage Plan: the 9 m arrow runs from the rear screen to the stage lip.
+  const auditoriumLevel = 0;
+  const deckTop = .62; // Estimated from the front stair photo; not a measured elevation.
+  const frontRisers = 4;
+  const rearRisers = 7;
+  const riserHeight = (deckTop-auditoriumLevel)/frontRisers;
+  const backstageLevel = deckTop-rearRisers*riserHeight;
+  const lip = -2.35;
+  const depth = 9;
+  const stageZ = planY => lip - (602-planY)*depth/(602-196);
+  const led = {
+    rear: [.255,.288,.315], wings: [.265,.335,.384],
+    portals: [.324,.277,.222], header: [.265,.35,.39], floor: [.31,.33,.365]
+  };
+  const stageX = planX => (planX-591)*17.8/798;
+  const stairData = [
+    {name:'В зал · слева',x1:192,x2:232,start:602,end:662,risers:frontRisers,upstage:false},
+    {name:'В зал · справа',x1:950,x2:990,start:602,end:662,risers:frontRisers,upstage:false},
+    {name:'За сцену · слева',x1:208,x2:302,start:250,end:165,risers:rearRisers,upstage:true},
+    {name:'За сцену · справа',x1:899,x2:993,start:250,end:165,risers:rearRisers,upstage:true}
+  ];
+  const backStairs=stairData.filter(stair=>stair.upstage);
+  function deck(x1,x2,z1,z2) {
+    const top=deckTop-.002;
+    box(stage,(x1+x2)/2,(top-.09)/2,(z1+z2)/2,x2-x1,top+.09,z2-z1,frame);
+  }
+  deck(-8.9,8.9,stageZ(250),lip);
+  let edgeX=-8.9;
+  for(const stair of backStairs) {
+    deck(edgeX,stageX(stair.x1),stageZ(193),stageZ(250));
+    edgeX=stageX(stair.x2);
+  }
+  // The right rear staircase reaches the outside edge of the deck on the plan.
+  if(edgeX<8.9) deck(edgeX,8.9,stageZ(193),stageZ(250));
+  function panel(name,x,z,width,height,bottom,color,yaw=0) {
+    box(stage,x,bottom+height/2,z,width,height,.12,color,yaw,name,'Вертикальные экраны');
+  }
+  panel('Screen 3 · Задник',0,stageZ(196),12,5.5,deckTop,led.rear);
+  // The marked openings anchor the inner edges. Endpoints supply wing yaw.
+  const wingPlacements = [
+    ['Screen 2',-1,10,360,333,84],
+    ['Screen 4',1,10,360,333,84],
+    ['Screen 1',-1,11,465,437,87],
+    ['Screen 5',1,11,465,437,88]
+  ];
+  for (const [name,side,opening,outerY,innerY,horizontalRun] of wingPlacements) {
+    const yaw = side*Math.atan2(outerY-innerY,horizontalRun);
+    const x = side*(opening/2+Math.cos(yaw));
+    panel(name,x,stageZ((outerY+innerY)/2),2,5,deckTop,led.wings,yaw);
+  }
+  for(const side of [-1,1]) {
+    const name=side<0?'Portal L · Левый портал':'Portal R · Правый портал';
+    panel(name,side*7.25,stageZ(568),2.5,4,deckTop,led.portals);
+  }
+  panel('Arlekin · Арлекин',0,stageZ(568),12,1,deckTop+4,led.header);
+  const frontLandingEnd=stageZ(662)+.62;
+  box(stage,0,auditoriumLevel-.055,(lip+frontLandingEnd)/2,19.65,.11,frontLandingEnd-lip,
+    carpet,0,'Пол зала у авансцены','Площадки лестниц');
+  for(const {name,x1,x2,start,end,risers,upstage} of stairData) {
+    const x=(stageX(x1)+stageX(x2))/2;
+    const width=stageX(x2)-stageX(x1);
+    const startZ=stageZ(start);
+    const endZ=stageZ(end);
+    const run=(endZ-startZ)/(risers-1);
+    const lowerLevel=upstage?backstageLevel:auditoriumLevel;
+    const edgeColor=upstage?[.89,.59,.31]:[.59,.98,.30];
+    const sideX=x-Math.sign(x)*width/2;
+    const stripWidth=.018;
+    const trim=(label,y,z,h,d)=>box(stage,sideX,y,z,stripWidth,h,d,
+      edgeColor,0,name+' · '+label,'Выходы со сцены');
+    for(let i=0;i<risers-1;i++) {
+      const height=riserHeight*(risers-1-i);
+      const top=lowerLevel+height;
+      const z=startZ+(i+.5)*run;
+      box(stage,x,lowerLevel+height/2,z,width,height,Math.abs(run),frame,0,name+' · ступень','Выходы со сцены');
+      if(upstage) {
+        box(stage,x,top+.001,z+run*.43,width,.002,.025,edgeColor,0,name+' · кромка','Выходы со сцены');
+      }else{
+        trim('Разметка проступи',top-stripWidth/2,z,stripWidth,Math.abs(run));
+        trim('Разметка подступенка',top-riserHeight/2,z+run/2,riserHeight,stripWidth);
+      }
+    }
+    const direction=Math.sign(run);
+    if(upstage) {
+      box(stage,x,deckTop+.001,startZ-direction*.013,width,.002,.026,edgeColor,0,name+' · край планшета','Выходы со сцены');
+    }else{
+      trim('Разметка верхнего подступенка',deckTop-riserHeight/2,startZ,riserHeight,stripWidth);
+    }
+    if(upstage) {
+      box(stage,x,backstageLevel-.055,endZ+direction*.55,width,.11,1.10,
+        carpet,0,name+' · нижняя площадка','Площадки лестниц');
+    }
+  }
+  // Floor grid: module = .5 m. From the auditorium: 34×3, 28×10, 24×5.
+  let edge=lip;
+  for (const [width,length,label] of [[17,1.5,'У зала'],[14,5,'Средняя зона'],[12,2.5,'У задника']]) {
+    box(stage,0,deckTop-.014,edge-length/2,width,.028,length,led.floor,0,'LED-пол · '+label,'LED-пол');
+    edge-=length;
+  }
+  for(const z of [-4.3,-7.2,-9.6]) {
+    for(const y of [6.43,6.65]) box(stage,0,y,z,14,.045,.045,rail.map(v=>v*.55));
+    for(let i=-12;i<=12;i++) box(stage,i*.54,6.54,z,.045,.24,.048,frame);
+    for(let i=-5;i<=5;i++) {
+      box(stage,i*1.14,6.29,z,.14,.27,.12,frame);
+      box(stage,i*1.14,6.20,z+.075,.16,.12,.026,[.50,.44,.33]);
+    }
+  }
+  hall.push(...stage);
+  box(hall,0,auditoriumLevel-.055,(frontLandingEnd+12.05)/2,19.65,.11,12.05-frontLandingEnd,carpet);
+  const upholstery = [[.57,.49,.39],[.37,.32,.26],[.76,.70,.60],[.49,.41,.32],[.65,.57,.45]];
+  const firstParterreStep = lip+2;
+  const parterreBack = 9.2925;
+  const flatRows = 2;
+  const firstRowPitch = .635;
+  const raisedRowPitch = (parterreBack-firstParterreStep)/(14-flatRows);
+  for(let row=0;row<14;row++) {
+    const central = row<7;
+    const count = central ? 28 : 24;
+    const height = Math.max(0,row-flatRows+1)*.142;
+    const isRaised = row>=flatRows;
+    const pitch = isRaised ? raisedRowPitch : firstRowPitch;
+    const z = firstParterreStep+(row-flatRows+.5)*pitch;
+    if (isRaised) {
+      box(hall,0,height-.15,z,central?15.7:14.2,.3,pitch,carpet);
+      box(hall,0,height+.006,z-pitch/2+.014,central?15.7:14.2,.019,.027,scale(rail,.52));
+    }
+    for(let col=0;col<count;col++) {
+      const x=(col-(count-1)/2)*.526;
+      seat(x,height,z,upholstery[(row*7+col*13+Math.floor(col/3))%upholstery.length]);
+    }
+  }
+  // Seat coordinates and numbers are read from the TODES auditorium plan.
+  // Source X coordinates use a 24 px seat pitch, mapped to the model's chair width.
+  const amphitheatre = [
+    [[128,28],[152,27],[176,26],[200,25],[224,24],[248,23],[272,22],[296,21],[320,20],[344,19],[368,18],[392,17],[416,16],[440,15],[512,14],[536,13],[560,12],[584,11],[608,10],[632,9],[656,8],[680,7],[704,6],[728,5],[752,4],[776,3],[800,2],[824,1]],
+    [[104,30],[128,29],[152,28],[176,27],[200,26],[224,25],[248,24],[272,23],[296,22],[320,21],[344,20],[368,19],[392,18],[416,17],[440,16],[512,15],[536,14],[560,13],[584,12],[608,11],[632,10],[656,9],[680,8],[704,7],[728,6],[752,5],[776,4],[800,3],[824,2],[848,1]],
+    [[104,26],[128,25],[152,24],[176,23],[200,22],[224,21],[248,20],[272,19],[296,18],[320,17],[344,16],[368,15],[392,14],[560,13],[584,12],[608,11],[632,10],[656,9],[680,8],[704,7],[728,6],[752,5],[776,4],[800,3],[824,2],[848,1]],
+    [[104,24],[128,23],[152,22],[176,21],[200,20],[224,19],[248,18],[272,17],[296,16],[320,15],[344,14],[368,13],[584,12],[608,11],[632,10],[656,9],[680,8],[704,7],[728,6],[752,5],[776,4],[800,3],[824,2],[848,1]],
+    [[104,22],[128,21],[152,20],[176,19],[200,18],[224,17],[248,16],[272,15],[296,14],[320,13],[344,12],[608,11],[632,10],[656,9],[680,8],[704,7],[728,6],[752,5],[776,4],[800,3],[824,2],[848,1]],
+    [[128,20],[152,19],[176,18],[200,17],[224,16],[248,15],[272,14],[296,13],[320,12],[344,11],[608,10],[632,9],[656,8],[680,7],[704,6],[728,5],[752,4],[776,3],[800,2],[824,1]]
+  ];
+  const balconyBaseTop=2.795;
+  box(hall,0,balconyBaseTop-.225,12.05,17.55,.45,4.99,frame);
+  amphitheatre.forEach((seats,row)=>{
+    const z=10.16+row*.68;
+    const height=2.83+row*.18;
+    box(hall,0,(height+balconyBaseTop)/2,z,17.3,height-balconyBaseTop,.68,carpet);
+    seats.forEach(([planX,number],col)=>{
+      const x=(planX-476)*.526/24;
+      const label='Амфитеатр · ряд '+(row+1)+' · место '+number;
+      seat(x,height,z,upholstery[(row*7+col*11+Math.floor(col/3))%upholstery.length],label);
+    });
+  });
+  for(const y of [3.04,3.33,3.63]) box(hall,0,y,9.56,17.15,.048,.045,rail);
+  for(let i=-8;i<=8;i++) box(hall,i*1.05,3.25,9.56,.049,.85,.047,rail);
+  box(hall,-1.04,4.42,9.66,.35,3.02,.37,[.46,.39,.30]);
+  box(hall,0,5.92,9.66,15.65,.24,.44,[.28,.234,.18]);
+  for(const side of [-1,1]) {
+    for(let step=0;step<7;step++) box(hall,side*7.48,1.7+step*.18,7.96+step*.242,.87,.23,.25,carpet);
+  }
+  const wall = [.315,.265,.229];
+  const innerWall = [.246,.207,.185];
+  const sill = [.349,.295,.246];
+  const passage = [.57,.436,.272];
+  const openings = [[-.80,.65,.25],[1.04,3.00,.61],[3.52,5.55,.61]];
+  for(const side of [-1,1]) {
+    const suffix=side<0?'слева':'справа';
+    const nicheGroup=side<0?'Левая ниша':'Правая ниша';
+    const exitGroup=side<0?'Левый выход':'Правый выход';
+    const hallBox=(name,x,y,z,w,h,d,color,group=nicheGroup)=>box(hall,side*x,y,z,w,h,d,color,0,name,group);
+    const wallRun=(start,end,bottom,top,name)=>hallBox(name,9.04,(top+bottom)/2,(start+end)/2,.18,top-bottom,end-start,wall);
+    let z=-1.24;
+    for(const [start,end,bottom] of openings) {
+      const center=(start+end)/2;
+      const length=end-start;
+      wallRun(z,start,0,2.56,'Простенок');
+      wallRun(start,end,2.08,2.56,'Верх ниши');
+      wallRun(start,end,0,bottom,'Низ ниши');
+      hallBox('Задняя стенка ниши',9.76,1.18,center,.12,2.35,length,innerWall);
+      for(const edge of [start,end]) hallBox('Откос',9.4,1.16,edge,.72,2.32,.08,innerWall);
+      hallBox('Верхний откос',9.4,2.12,center,.72,.08,length,innerWall);
+      hallBox('Нижняя полка ниши',9.38,bottom+.025,center,.72,.05,length,sill);
+      z=end;
+    }
+    wallRun(z,6.1,0,2.56,'Простенок');
+    hallBox('Стена за занавесом',9.71,1.28,7.56,.14,2.56,2.92,innerWall);
+    for(let i=0;i<17;i++) {
+      hallBox('Складка занавеса',9.12+(i%2)*.036,1.15,6.18+i*.165,.085,2.22,.169,
+        i%2?[.29,.242,.193]:[.325,.286,.232]);
+    }
+    hallBox('Тёмная верхняя перемычка',9.04,2.37,7.55,.18,.38,2.9,wall);
+    const exit=(name,x,y,z,w,h,d,color)=>hallBox(name,x,y,z,w,h,d,color,exitGroup);
+    for(let i=0;i<34;i++) {
+      const z=4.88+i*.118;
+      const height=.43+i*.039;
+      exit('Ограждение бокового прохода',7.95,height/2,z,.24,height,.119,wall);
+      exit('Поручень бокового прохода',7.95,height+.23,z,.07,.07,.122,rail);
+      if (i%7===0) exit('Стойка поручня',7.95,height+.11,z,.034,.22,.034,rail);
+    }
+    for(let i=0;i<16;i++) {
+      const z=8.83+i*.072;
+      const y=1.76+i*.069;
+      exit('Поручень лестницы',8.02,y+.51,z,.06,.09,.092,rail);
+      if(i%5===0) exit('Стойка лестницы',8.02,y+.23,z,.042,.56,.042,rail);
+    }
+    const doorX=8.61;
+    exit('Площадка лестницы над выходом',doorX,2.69,9.63,1.9,.26,1.13,innerWall);
+    for(const y of [2.91,3.18,3.45]) exit('Ограждение лестничной площадки',doorX,y,9.07,1.88,.047,.048,rail);
+    for(const x of [7.71,8.60,9.50]) exit('Стойка ограждения площадки',x,3.11,9.07,.05,.69,.05,rail);
+    for (const edge of [-.61,.61]) exit('Стойка проёма',doorX+edge,1.12,9.43,.2,2.24,.19,innerWall);
+    exit('Перемычка проёма',doorX,2.3,9.43,1.42,.28,.2,innerWall);
+    exit('Коридор за проёмом',doorX,.006,10.05,1.0,.026,1.45,passage);
+    exit('Тёплый откос прохода '+suffix,doorX+.47,1.05,10.03,.095,2.1,1.29,passage);
+    exit('Верх коридора',doorX,2.15,10.02,1.01,.07,1.25,passage);
+    exit('Указатель выхода',doorX,2.27,9.319,.58,.18,.035,[.16,.52,.37]);
+    const letters = [
+      ['110','101','110','101','110'],
+      ['10001','10001','11001','10101','11001'],
+      ['101','101','010','101','101'],
+      ['111','101','101','101','111'],
+      ['01110','01010','01010','11111','10001']
+    ];
+    const sign = Array.from({length:5},(_,row)=>letters.map(glyph=>glyph[row]).join('0'));
+    for(let row=0;row<sign.length;row++) {
+      for(let col=0;col<sign[row].length;col++) {
+        if(sign[row][col]==='1') {
+          exit('Световой указатель',doorX+side*(11-col)*.021,2.316-row*.022,9.296,.019,.019,.006,[.73,.98,.85]);
+        }
+      }
+    }
+  }
+  box(hall,0,-.31,2.8,19.9,.13,24.8,[.12,.107,.088]);
+  return {hall,stage};
+}
+</script>
+</body>
+</html>
