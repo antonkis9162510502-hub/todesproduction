@@ -10,7 +10,6 @@
 body{margin:0;background:radial-gradient(ellipse at 70% 0%,#28221b,var(--bg) 62%);color:var(--text);font:16px/1.45 system-ui,sans-serif}
 main{width:min(1360px,100%);margin:auto;padding:28px clamp(14px,4vw,56px) 28px}
 header{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding-bottom:18px}
-.brand{color:inherit;text-decoration:none;font-size:.92rem;font-weight:750;letter-spacing:.13em}
 button{color:inherit;background:#211e19;border:1px solid var(--line);border-radius:8px;cursor:pointer;font:inherit;min-height:44px;padding:8px 13px}
 button:hover{border-color:var(--gold)}
 button:focus-visible,canvas:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -21,7 +20,7 @@ nav button{min-width:84px}
 .return-links a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;color:var(--text);background:var(--panel);text-decoration:none;font-size:.88rem;white-space:nowrap}
 .return-links a:hover{border-color:var(--gold)}
 .return-links a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-@media(max-width:480px){.page-header{gap:9px}.page-header .brand{width:100%}.return-links a{padding-inline:10px}}
+@media(max-width:480px){.page-header{gap:9px}.return-links a{padding-inline:10px}}
 h1{font-size:clamp(2rem,4.7vw,4.2rem);line-height:1.04;letter-spacing:-.055em;margin:28px 0 8px;font-weight:675}
 p{margin:0;color:var(--muted)}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(255px,310px);gap:14px;margin-top:22px;align-items:start}
@@ -56,12 +55,12 @@ dialog header{padding:0 0 8px;border:0}
 dialog strong{padding:0 8px}
 dialog img{width:100%;height:min(75dvh,1000px);object-fit:contain;display:block}
 [hidden]{display:none}
-@media(max-width:760px){main{padding-top:12px}header{padding-bottom:11px}.brand{color:inherit;text-decoration:none;font-size:.76rem}nav button{min-width:65px}h1{margin-top:20px}.layout{grid-template-columns:1fr;margin-top:14px;gap:10px}canvas{height:clamp(275px,42svh,440px)}.controls p{margin-left:0}.panel{padding:12px}.reference img{height:200px}}
+@media(max-width:760px){main{padding-top:12px}header{padding-bottom:11px}nav button{min-width:65px}h1{margin-top:20px}.layout{grid-template-columns:1fr;margin-top:14px;gap:10px}canvas{height:clamp(275px,42svh,440px)}.controls p{margin-left:0}.panel{padding:12px}.reference img{height:200px}}
 </style>
 </head>
 <body>
 <main>
-<header class="page-header"><div class="brand">ТЕАТР TODES</div><nav class="return-links" aria-label="Навигация по сайту"><a href="theatre.html">← Театр</a><a href="index.html">На главную</a></nav><nav aria-label="Выбор модели"><button type="button" data-mode="hall" aria-pressed="true">Зал</button><button type="button" data-mode="stage" aria-pressed="false">Сцена</button></nav></header>
+<header class="page-header"><nav class="return-links" aria-label="Навигация по сайту"><a href="theatre.html">← Театр</a><a href="index.html">На главную</a></nav><nav aria-label="Выбор модели"><button type="button" data-mode="hall" aria-pressed="true">Зал</button><button type="button" data-mode="stage" aria-pressed="false">Сцена</button></nav></header>
 <h1 id="title">Зал театра в 3D</h1>
 <p id="intro">Выбери точку обзора, чтобы посмотреть в сторону сцены.</p>
 <div class="layout">
